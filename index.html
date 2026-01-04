@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Roman Britannia</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body { margin:0; font-family: monospace; background:#111; color:#eee; }
+button { padding:6px; margin:4px; }
+#menu, #settings, #inventory, #map, #dialogue {
+  position:fixed; inset:0; background:#000; padding:20px; display:none;
+}
+canvas { background:#355f3a; touch-action:none; }
+#ui { background:#000; padding:6px; display:flex; flex-wrap:wrap; gap:8px; }
+#joystick {
+  position:fixed; bottom:20px; left:20px; width:100px; height:100px;
+  border:2px solid #fff; border-radius:50%;
+}
+</style>
+</head>
+<body>
+
+<!-- MAIN MENU -->
+<div id="menu">
+  <h1>ROMAN BRITANNIA</h1>
+  <button onclick="startGame()">Start</button>
+  <button onclick="openSettings()">Settings</button>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings">
+  <h2>Settings</h2>
+  <button onclick="toggleMusic()">Toggle Music</button>
+  <button onclick="closeSettings()">Back</button>
+</div>
+
+<!-- INVENTORY -->
+<div id="inventory">
+  <h2>Inventory</h2>
+  <ul id="invList"></ul>
+  <button onclick="closeInventory()">Close</button>
+</div>
+
+<!-- MAP -->
+<div id="map">
+  <h2>Map</h2>
+  <p>Fort • Forest • Village</p>
+  <button onclick="closeMap()">Close</button>
+</div>
+
+<!-- DIALOGUE -->
+<div id="dialogue">
+  <p id="dialogueText"></p>
+  <button onclick="closeDialogue()">Continue</button>
+</div>
+
+<!-- UI -->
+<div id="ui" style="display:none;">
+  <div>Day <span id="day"></span></div>
+  <div>HP <span id="hp"></span></div>
+  <div>Hunger <span id="hunger"></span></div>
+  <div>Discipline <span id="discipline"></span></div>
+  <button onclick="obey()">Obey</button>
+  <button onclick="disobey()">Disobey</button>
+  <button onclick="openInventory()">Inventory</button>
+  <button onclick="openMap()">Map</button>
+  <button onclick="saveGame()">Save</button>
+</div>
+
+<canvas id="game" width="800" height="450"></canvas>
+<div id="joystick"></div>
+
+<audio id="music" loop>
+  <source src="https://cdn.pixabay.com/audio/2022/10/25/audio_1b9c5bdb0d.mp3">
+</audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let musicOn = true;
+
+let game = {
+  day:1, hp:100, hunger:0, discipline:50,
+  inventory:["Sword","Shield","Rations"],
+  player:{x:400,y:225,r:10},
+  enemies:[],
+  order:""
+};
+
+const orders=["Patrol","Guard Fort","Escort Supplies","Hunt Rebels"];
+const events=["A Briton watches.","Supplies are low.","Tension rises."];
+
+function startGame(){
+  menu.style.display="none";
+  ui.style.display="flex";
+  spawnEnemies();
+  updateUI();
+  draw();
+  if(musicOn) music.play();
+}
+
+function openSettings(){ settings.style.display="block"; }
+function closeSettings(){ settings.style.display="none"; }
+
+function toggleMusic(){
+  musicOn=!musicOn;
+  musicOn?music.play():music.pause();
+}
+
+function openInventory(){
+  inventory.style.display="block";
+  invList.innerHTML="";
+  game.inventory.forEach(i=>{
+    let li=document.createElement("li");
+    li.innerText=i;
+    invList.appendChild(li);
+  });
+}
+function closeInventory(){ inventory.style.display="none"; }
+
+function openMap(){ map.style.display="block"; }
+function closeMap(){ map.style.display="none"; }
+
+function showDialogue(t){
+  dialogueText.innerText=t;
+  dialogue.style.display="block";
+}
+function closeDialogue(){ dialogue.style.display="none"; }
+
+function obey(){ game.discipline+=5; nextDay(); }
+function disobey(){ game.discipline-=10; nextDay(); }
+
+function nextDay(){
+  game.day++;
+  game.hunger+=10;
+  if(game.hunger>=100) game.hp-=10;
+  game.order=orders[Math.floor(Math.random()*orders.length)];
+  showDialogue(game.order+" — "+events[Math.floor(Math.random()*events.length)]);
+  spawnEnemies();
+  updateUI();
+  checkEnd();
+}
+
+function spawnEnemies(){
+  game.enemies=[];
+  let n=Math.floor(Math.random()*3);
+  for(let i=0;i<n;i++){
+    game.enemies.push({x:Math.random()*800,y:Math.random()*450,r:8,hp:30});
+  }
+}
+
+function updateUI(){
+  day.innerText=game.day;
+  hp.innerText=game.hp;
+  hunger.innerText=game.hunger;
+  discipline.innerText=game.discipline;
+}
+
+document.addEventListener("keydown",e=>{
+  const s=5;
+  if(e.key==="ArrowUp")game.player.y-=s;
+  if(e.key==="ArrowDown")game.player.y+=s;
+  if(e.key==="ArrowLeft")game.player.x-=s;
+  if(e.key==="ArrowRight")game.player.x+=s;
+});
+
+canvas.addEventListener("click",()=>{
+  game.enemies.forEach(e=>{
+    if(Math.hypot(e.x-game.player.x,e.y-game.player.y)<25){
+      e.hp-=20; game.hp-=5;
+    }
+  });
+  game.enemies=game.enemies.filter(e=>e.hp>0);
+});
+
+function draw(){
+  ctx.clearRect(0,0,800,450);
+  ctx.fillStyle="#555";
+  ctx.fillRect(350,175,100,100);
+  ctx.fillStyle="red";
+  ctx.beginPath();
+  ctx.arc(game.player.x,game.player.y,game.player.r,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle="black";
+  game.enemies.forEach(e=>{
+    ctx.beginPath();
+    ctx.arc(e.x,e.y,e.r,0,Math.PI*2);
+    ctx.fill();
+  });
+  requestAnimationFrame(draw);
+}
+
+function saveGame(){
+  localStorage.setItem("romanFull",JSON.stringify(game));
+  alert("Saved");
+}
+function loadGame(){
+  let s=localStorage.getItem("romanFull");
+  if(s) game=JSON.parse(s);
+}
+
+function checkEnd(){
+  if(game.hp<=0||game.discipline<=0||game.day>=30){
+    alert("Your service in Britannia ends.");
+    localStorage.clear();
+    location.reload();
+  }
+}
+
+loadGame();
+menu.style.display="block";
+</script>
+
+</body>
+</html>
